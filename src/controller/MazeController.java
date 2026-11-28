@@ -14,6 +14,7 @@ import algorithm.MazeSolver;
 import gui.MazePanel;
 import model.Maze;
 import model.MazeEvent;
+import model.SearchResult;
 
 import java.awt.Point;
 import java.util.HashMap;
@@ -33,6 +34,8 @@ public class MazeController {
     private final JLabel visitedLabel;
     private final JLabel activeThreadsLabel;
     
+    private final JLabel resultLabel;
+    
     private int animationDelay = 50;
     private boolean paused = false;
     private boolean searchFinished = false;
@@ -48,12 +51,15 @@ public class MazeController {
             MazePanel mazePanel,
             JTable threadsTable,
             JLabel visitedLabel,
-            JLabel activeThreadsLabel) {
+            JLabel activeThreadsLabel,
+            JLabel resultLabel) {
 
         this.mazePanel = mazePanel;
         this.threadsTable = threadsTable;
         this.visitedLabel = visitedLabel;
         this.activeThreadsLabel = activeThreadsLabel;
+        this.resultLabel = resultLabel;
+
     }
 
     public void start(Maze maze) {
@@ -77,6 +83,7 @@ public class MazeController {
 
         MazeEvent event;
 
+        
         if ((event = events.poll()) != null) {
 
             int threadId = event.getThreadId();
@@ -108,6 +115,7 @@ public class MazeController {
                     Point movePoint = event.getPosition();
 
                     mazePanel.moveRat(
+                            threadId,
                             movePoint.y,
                             movePoint.x
                     );
@@ -144,6 +152,16 @@ public class MazeController {
                     paused = false;
                     searchFinished = true;
                     mazePanel.setEditable(true);
+                    
+                    SearchResult result = solver.getSearchResult();
+
+                    resultLabel.setText(
+                            "Result: " +
+                            (result.isSolutionFound() ? "Found" : "Not Found")
+                            + " | Total Workers: " + result.getTotalWorkers()
+                            + " | Max Concurrent: " + result.getMaxConcurrentThreads()
+                    );
+                    
                     break;
 
                 default:
@@ -194,13 +212,7 @@ public class MazeController {
 
         visitedLabel.setText("Visited: " + visitedCount);
 
-        int active = 0;
-
-        for (Object[] data : threadData.values()) {
-            if ("Running".equals(data[1])) {
-                active++;
-            }
-        }
+        int active = (solver == null) ? 0 : solver.getMaxConcurrentWorkers();
 
         activeThreadsLabel.setText("Active Threads: " + active);
     }
@@ -266,6 +278,7 @@ public class MazeController {
         
         paused = false;
         searchFinished = false;
+        resultLabel.setText("Result: -");
 
     }
 

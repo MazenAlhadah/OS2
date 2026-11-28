@@ -43,6 +43,8 @@ public class MazeSolver {
     private AtomicInteger threadIdGenerator;
     private AtomicInteger visitedCells;
     private AtomicInteger totalThreads;
+    private AtomicInteger activeWorkers;
+    private AtomicInteger maxConcurrentThreads;
 
     private AtomicReference<List<Point>> solutionPath;
 
@@ -72,6 +74,8 @@ public class MazeSolver {
 
         visitedCells = new AtomicInteger(0);
         totalThreads = new AtomicInteger(1);
+        activeWorkers = new AtomicInteger(0);
+        maxConcurrentThreads = new AtomicInteger(0);
 
         solutionPath = new AtomicReference<>(new ArrayList<>());
 
@@ -97,6 +101,8 @@ public class MazeSolver {
                 threadIdGenerator,
                 visitedCells,
                 totalThreads,
+                activeWorkers,
+                maxConcurrentThreads,
                 solutionPath,
                 new ArrayList<>()
         );
@@ -135,22 +141,25 @@ public class MazeSolver {
 
         SearchResult result = new SearchResult();
 
-        if (solutionFound != null) {
-            result.setSolutionFound(solutionFound.get());
-        }
-
-        if (solutionPath != null) {
-            result.setSolutionPath(solutionPath.get());
-        }
-
-        if (visitedCells != null) {
-            result.setVisitedCells(visitedCells.get());
-        }
-
-        if (totalThreads != null) {
-            result.setTotalThreads(totalThreads.get());
-        }
+        result.setSolutionFound(solutionFound.get());
+        result.setSolutionPath(solutionPath.get());
+        result.setVisitedCells(visitedCells.get());
+        result.setTotalWorkers(totalThreads.get());
+        result.setMaxConcurrentThreads(maxConcurrentThreads.get());
 
         return result;
+    }
+   
+    public int getActiveWorkers() {
+        int active = activeWorkers == null ? -1 : activeWorkers.get();
+
+
+        return active;
+    }
+    
+    public int getMaxConcurrentWorkers() {
+        return maxConcurrentThreads == null
+                ? 0
+                : maxConcurrentThreads.get();
     }
 }

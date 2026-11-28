@@ -21,7 +21,9 @@ import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 public class MazePanel extends JPanel {
@@ -54,7 +56,7 @@ public class MazePanel extends JPanel {
 
     private int ratRow = 0;
     private int ratCol = 0;
-
+private final Map<Integer, Point> ratPositions = new HashMap<>();
     private boolean ratVisible = true;
     private boolean editingEnabled = true;
 
@@ -145,12 +147,15 @@ public class MazePanel extends JPanel {
         editingEnabled = enabled;
     }
 
-    public void moveRat(int row, int col) {
+
+    public void moveRat(int threadId,int row, int col) {
 
         ratRow = row;
         ratCol = col;
 
         ratVisible = true;
+        ratPositions.put(threadId, new Point(col, row));
+
 
         repaint();
     }
@@ -186,7 +191,7 @@ public class MazePanel extends JPanel {
         ratRow = 0;
         ratCol = 0;
         ratVisible = true;
-
+        ratPositions.clear();
         repaint();
     }
 
@@ -296,12 +301,24 @@ public class MazePanel extends JPanel {
         }
 
         drawStartAndEnd(g2, cellSize, offsetX, offsetY);
-
-        if (ratVisible) {
-
-            drawRat(g2, cellSize, offsetX, offsetY);
-        }
         
+        
+        for (Map.Entry<Integer, Point> entry : ratPositions.entrySet()) {
+
+            int threadId = entry.getKey();
+            Point position = entry.getValue();
+
+            drawRat(
+                    g2,
+                    cellSize,
+                    offsetX,
+                    offsetY,
+                    position.y,
+                    position.x,
+                    threadId
+            );
+        }
+
         
         
         
@@ -384,12 +401,15 @@ public class MazePanel extends JPanel {
             Graphics2D g2,
             int cellSize,
             int offsetX,
-            int offsetY) {
+            int offsetY,
+            int row,
+            int col,
+            int threadId) {
 
-        int x = offsetX + ratCol * cellSize;
-        int y = offsetY + ratRow * cellSize;
+        int x = offsetX + col * cellSize;
+        int y = offsetY + row * cellSize;
 
-        int diameter = Math.max(6, cellSize / 2);
+        int diameter = Math.max(8, cellSize / 2);
 
         int centerX = x + (cellSize - diameter) / 2;
         int centerY = y + (cellSize - diameter) / 2;
@@ -402,5 +422,7 @@ public class MazePanel extends JPanel {
                 diameter,
                 diameter
         );
+        g2.setColor(Color.WHITE);
+
     }
 }

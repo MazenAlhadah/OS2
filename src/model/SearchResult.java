@@ -17,15 +17,18 @@ public class SearchResult {
     private boolean solutionFound;
     private List<Point> solutionPath;
     private int visitedCells;
-    private int totalThreads;
+    private int totalWorkers;
+    private int maxConcurrentThreads;
+
 
     public SearchResult() {
         solutionFound = false;
         solutionPath = new ArrayList<>();
         visitedCells = 0;
-        totalThreads = 0;
+        totalWorkers = 0;
+        maxConcurrentThreads = 0;
     }
-
+    
     public boolean isSolutionFound() {
         return solutionFound;
     }
@@ -50,11 +53,19 @@ public class SearchResult {
         this.visitedCells = visitedCells;
     }
 
-    public int getTotalThreads() {
-        return totalThreads;
+    public int getTotalWorkers() {
+        return totalWorkers;
     }
 
-    public void setTotalThreads(int totalThreads) {
-        this.totalThreads = totalThreads;
+    public void setTotalWorkers(int totalWorkers) {
+        this.totalWorkers = totalWorkers;
+    }
+
+    public int getMaxConcurrentThreads() {
+        return maxConcurrentThreads;
+    }
+
+    public void setMaxConcurrentThreads(int maxConcurrentThreads) {
+        this.maxConcurrentThreads = maxConcurrentThreads;
     }
 }

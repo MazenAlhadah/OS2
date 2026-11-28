@@ -38,6 +38,8 @@ public class MazeWorker implements Runnable {
     private final AtomicBoolean stopRequested;
 
     private final AtomicInteger activeTasks;
+    private final AtomicInteger activeWorkers;
+    private final AtomicInteger maxConcurrentThreads;
     private final AtomicInteger threadIdGenerator;
     private final AtomicInteger visitedCells;
     private final AtomicInteger totalThreads;
@@ -61,6 +63,8 @@ public class MazeWorker implements Runnable {
             AtomicInteger threadIdGenerator,
             AtomicInteger visitedCells,
             AtomicInteger totalThreads,
+            AtomicInteger activeWorkers,
+            AtomicInteger maxConcurrentThreads,
             AtomicReference<List<Point>> solutionPath,
             List<Point> path) {
 
@@ -75,6 +79,8 @@ public class MazeWorker implements Runnable {
         this.solutionFound = solutionFound;
         this.stopRequested = stopRequested;
         this.activeTasks = activeTasks;
+        this.activeWorkers = activeWorkers;
+        this.maxConcurrentThreads = maxConcurrentThreads;
         this.threadIdGenerator = threadIdGenerator;
         this.visitedCells = visitedCells;
         this.totalThreads = totalThreads;
@@ -85,10 +91,18 @@ public class MazeWorker implements Runnable {
     @Override
     public void run() {
 
+        int active = activeWorkers.incrementAndGet();
+        maxConcurrentThreads.updateAndGet(
+                current -> Math.max(current, active)
+        );
+
+
         try {
             explore(startRow, startCol, new ArrayList<>(path));
 
         } finally {
+
+            activeWorkers.decrementAndGet();
 
             publish(new MazeEvent(
                     MazeEvent.EventType.THREAD_FINISHED,
@@ -202,6 +216,8 @@ public class MazeWorker implements Runnable {
                             threadIdGenerator,
                             visitedCells,
                             totalThreads,
+                            activeWorkers,
+                            maxConcurrentThreads,
                             solutionPath,
                             childPath
                     ));
