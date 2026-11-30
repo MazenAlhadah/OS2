@@ -194,6 +194,8 @@ public class MazeWorker implements Runnable {
 
                 int childId = threadIdGenerator.incrementAndGet();
 
+                publish(new MazeEvent(MazeEvent.EventType.THREAD_CREATED,childId,new Point(col + 1, row),null));
+                
                 List<Point> childPath = new ArrayList<>(currentPath);
 
                 activeTasks.incrementAndGet();

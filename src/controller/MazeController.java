@@ -17,9 +17,10 @@ import model.MazeEvent;
 import model.SearchResult;
 
 import java.awt.Point;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -36,7 +37,7 @@ public class MazeController {
     
     private final JLabel resultLabel;
     
-    private int animationDelay = 50;
+    private int animationDelay = 200;
     private boolean paused = false;
     private boolean searchFinished = false;
     
@@ -44,8 +45,12 @@ public class MazeController {
     private Timer timer;
 
     private int visitedCount;
+    
+    private final Map<Integer, Queue<MazeEvent>> perThreadEvents = new TreeMap<>();
+    private boolean searchFinishedEventReceived = false;
+    private MazeEvent finalSearchEvent = null;
 
-    private final Map<Integer, Object[]> threadData = new HashMap<>();
+    private final Map<Integer, Object[]> threadData = new TreeMap<>();
 
     public MazeController(
             MazePanel mazePanel,
@@ -65,6 +70,7 @@ public class MazeController {
     public void start(Maze maze) {
 
         reset();
+        mazePanel.setEditable(false);
         paused = false;
         searchFinished = false;
 
@@ -81,69 +87,53 @@ public class MazeController {
 
     private void processEvents(BlockingQueue<MazeEvent> events) {
 
-        MazeEvent event;
-
         
-        if ((event = events.poll()) != null) {
-
+        int batchSize = Math.max(1, (int) threadData.values().stream().filter(d -> "Running".equals(d[1])).count());
+        batchSize = Math.min(batchSize, Math.max(1, Runtime.getRuntime().availableProcessors()));
+        
+        
+        for (int i = 0; i < batchSize; i++) {
+            MazeEvent event = events.poll();
+            if (event == null) {
+                break;
+            }
+        
+            
             int threadId = event.getThreadId();
 
             switch (event.getType()) {
 
+                
+                case THREAD_CREATED:
+                    Point startPt = event.getPosition();
+                    updateThread(threadId, "Waiting", "(" + startPt.y + ", " + startPt.x + ")");
+                    break;
+                    
+                
                 case VISITED:
-
                     visitedCount++;
-
                     Point visitedPoint = event.getPosition();
-
-                    mazePanel.markVisited(
-                            visitedPoint.y,
-                            visitedPoint.x,
-                            threadId
-                    );
-
-                    updateThread(
-                            threadId,
-                            "Running",
-                            "(" + visitedPoint.y + ", " + visitedPoint.x + ")"
-                    );
-
+                    mazePanel.markVisited(visitedPoint.y,visitedPoint.x,threadId);
+                    updateThread(threadId,"Running","(" + visitedPoint.y + ", " + visitedPoint.x + ")");
                     break;
 
                 case MOVE:
-
                     Point movePoint = event.getPosition();
-
-                    mazePanel.moveRat(
-                            threadId,
-                            movePoint.y,
-                            movePoint.x
-                    );
-
+                    mazePanel.moveRat(threadId,movePoint.y,movePoint.x);
                     break;
 
                 case SOLUTION_FOUND:
-
                     List<Point> path = event.getPath();
-
                     mazePanel.setSolutionPath(path);
-
-                    updateThread(
-                            threadId,
-                            "Solution Found",
-                            "(" + (movePointY(path)) + ", " + movePointX(path) + ")"
-                    );
-
+                    updateThread(threadId,"Solution Found","(" + movePointY(path) + ", " + movePointX(path) + ")");
                     break;
 
                 case THREAD_FINISHED:
-
                     Object[] data = threadData.get(threadId);
-
                     if (data != null && !"Solution Found".equals(data[1])) {
                         updateThread(threadId, "Finished", (String) data[2]);
+                        //mazePanel.removeRat(threadId);
                     }
-
                     break;
 
                 case SEARCH_FINISHED:
@@ -155,12 +145,7 @@ public class MazeController {
                     
                     SearchResult result = solver.getSearchResult();
 
-                    resultLabel.setText(
-                            "Result: " +
-                            (result.isSolutionFound() ? "Found" : "Not Found")
-                            + " | Total Workers: " + result.getTotalWorkers()
-                            + " | Max Concurrent: " + result.getMaxConcurrentThreads()
-                    );
+                    resultLabel.setText("Result: " +(result.isSolutionFound() ? "Found" : "Not Found")+ " | Total Workers: " + result.getTotalWorkers()+ " | Max Concurrent: " + result.getMaxConcurrentThreads());
                     
                     break;
 
@@ -168,7 +153,6 @@ public class MazeController {
                     break;
             }
         }
-
         updateLabels();
         mazePanel.repaint();
     }
@@ -186,10 +170,13 @@ public class MazeController {
         Object[] data = threadData.get(threadId);
 
         if (data == null) {
-            data = new Object[]{threadId, status, position};
+            data = new Object[]{threadId, status, position, position};
             threadData.put(threadId, data);
         } else {
             data[1] = status;
+            if (!position.equals(data[2])) {
+                data[3] = data[3] + " -> " + position;
+            }
             data[2] = position;
         }
 
@@ -212,9 +199,13 @@ public class MazeController {
 
         visitedLabel.setText("Visited: " + visitedCount);
 
-        int active = (solver == null) ? 0 : solver.getMaxConcurrentWorkers();
+        long runningCount = threadData.values().stream().filter(d -> "Running".equals(d[1]) || "Paused".equals(d[1])).count();
+        int maxCores = Math.max(1, Runtime.getRuntime().availableProcessors());
+        activeThreadsLabel.setText("Active: " + runningCount + " (Max: " + maxCores + ")");
+    
+        //int active = (solver == null) ? 0 : solver.getMaxConcurrentWorkers();
 
-        activeThreadsLabel.setText("Active Threads: " + active);
+        //activeThreadsLabel.setText("Active Threads: " + active);
     }
 
     public void stop() {
@@ -279,6 +270,10 @@ public class MazeController {
         paused = false;
         searchFinished = false;
         resultLabel.setText("Result: -");
+        
+        perThreadEvents.clear();
+        searchFinishedEventReceived = false;
+        finalSearchEvent = null;
 
     }
 
@@ -289,7 +284,8 @@ public class MazeController {
     
     public void setAnimationSpeed(int speed) {
 
-        animationDelay = Math.max(1, 110 - (speed * 10));
+        int inverted = 11 - speed;
+        animationDelay = Math.max(5, inverted * inverted * 5);
 
         if (timer != null) {
             timer.setDelay(animationDelay);

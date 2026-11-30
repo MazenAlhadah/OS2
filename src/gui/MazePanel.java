@@ -159,6 +159,11 @@ private final Map<Integer, Point> ratPositions = new HashMap<>();
 
         repaint();
     }
+    
+    public void removeRat(int threadId) {
+        ratPositions.remove(threadId);
+        repaint();
+    }
 
     public void markVisited(int row, int col, int threadId) {
 
@@ -423,6 +428,6 @@ private final Map<Integer, Point> ratPositions = new HashMap<>();
                 diameter
         );
         g2.setColor(Color.WHITE);
-
+        g2.drawString(String.valueOf(threadId), centerX + diameter / 4, centerY + (3 * diameter) / 4);
     }
 }

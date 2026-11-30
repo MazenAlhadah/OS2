@@ -16,6 +16,7 @@ public class MazeEvent {
 
     
     public enum EventType {
+        THREAD_CREATED,
         VISITED,
         MOVE,
         SOLUTION_FOUND,

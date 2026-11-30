@@ -12,7 +12,7 @@ public class Cell {
 
     private final int row;
     private final int col;
-    private boolean wall;
+    private volatile boolean wall;
 
     public Cell(int row, int col) {
         this.row = row;

@@ -75,9 +75,9 @@ public class MainFrame extends javax.swing.JFrame {
             controller.reset();
         });
 
-        sliderSpeed.setMinimum(1);
-        sliderSpeed.setMaximum(10);
-        sliderSpeed.setValue(5);
+        //sliderSpeed.setMinimum(1);
+        //sliderSpeed.setMaximum(10);
+        //sliderSpeed.setValue(5);
     }
 
     
@@ -145,13 +145,13 @@ public class MainFrame extends javax.swing.JFrame {
 
         tblThreads.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {null, null, null},
-                {null, null, null},
-                {null, null, null},
-                {null, null, null}
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null}
             },
             new String [] {
-                "Thread ID", "Status", "Position"
+                "Thread ID", "Status", "Position", "Visited Path (Frontier)"
             }
         ));
         jScrollPane1.setViewportView(tblThreads);
@@ -242,7 +242,7 @@ public class MainFrame extends javax.swing.JFrame {
             int size = Integer.parseInt(
                     txtMazeSize.getText().trim()
             );
-
+            controller.reset();
             Maze newMaze = new Maze(size);
 
             mazeView.setMaze(newMaze);
