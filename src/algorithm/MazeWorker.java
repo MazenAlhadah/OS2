@@ -97,6 +97,8 @@ public class MazeWorker implements Runnable {
         );
 
 
+        publish(new MazeEvent(MazeEvent.EventType.THREAD_CREATED,threadId,new Point(startCol, startRow),null));
+        
         try {
             explore(startRow, startCol, new ArrayList<>(path));
 
@@ -127,6 +129,9 @@ public class MazeWorker implements Runnable {
 
     private void explore(int row, int col, List<Point> currentPath) {
 
+        
+        boolean isFirstStep = true;
+        
         while (!solutionFound.get() && !stopRequested.get()) {
 
             if (row < 0 || col < 0 ||
@@ -140,14 +145,17 @@ public class MazeWorker implements Runnable {
             }
 
             synchronized (visitedLock) {
-
-                if (visited[row][col]) {
-                    return;
+                if (isFirstStep && threadId > 1) {
+                    isFirstStep = false;
+                } else {
+                    if (visited[row][col]) {
+                        return;
+                    }
+                    visited[row][col] = true;
+                    visitedCells.incrementAndGet();
                 }
-
-                visited[row][col] = true;
-                visitedCells.incrementAndGet();
             }
+            isFirstStep = false;
 
             currentPath.add(new Point(col, row));
 
@@ -184,17 +192,34 @@ public class MazeWorker implements Runnable {
                 return;
             }
 
-            boolean canRight = col + 1 < maze.getSize()
-                    && !maze.isWall(row, col + 1);
 
-            boolean canDown = row + 1 < maze.getSize()
-                    && !maze.isWall(row + 1, col);
+            boolean canRight;
+            boolean canDown;
+            int childId = -1;
+            synchronized (visitedLock) {
+                canRight = col + 1 < maze.getSize()
+                        && !maze.isWall(row, col + 1)
+                        && !visited[row][col + 1];
 
+                canDown = row + 1 < maze.getSize()
+                        && !maze.isWall(row + 1, col)
+                        && !visited[row + 1][col];
+                
+                if (canRight && canDown) {
+                    visited[row][col + 1] = true;
+                    visitedCells.incrementAndGet();
+                    childId = threadIdGenerator.incrementAndGet();
+                }
+            }
+            
             if (canRight && canDown) {
 
-                int childId = threadIdGenerator.incrementAndGet();
-
-                publish(new MazeEvent(MazeEvent.EventType.THREAD_CREATED,childId,new Point(col + 1, row),null));
+                publish(new MazeEvent(
+                        MazeEvent.EventType.THREAD_CREATED,
+                        childId,
+                        new Point(col + 1, row),
+                        null
+                ));
                 
                 List<Point> childPath = new ArrayList<>(currentPath);
 
