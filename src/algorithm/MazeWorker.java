@@ -48,6 +48,8 @@ public class MazeWorker implements Runnable {
 
     private final List<Point> path;
 
+    private final SearchPacer pacer;
+
     public MazeWorker(
             Maze maze,
             int row,
@@ -66,7 +68,8 @@ public class MazeWorker implements Runnable {
             AtomicInteger activeWorkers,
             AtomicInteger maxConcurrentThreads,
             AtomicReference<List<Point>> solutionPath,
-            List<Point> path) {
+            List<Point> path,
+            SearchPacer pacer) {
 
         this.maze = maze;
         this.startRow = row;
@@ -86,6 +89,7 @@ public class MazeWorker implements Runnable {
         this.totalThreads = totalThreads;
         this.solutionPath = solutionPath;
         this.path = path;
+        this.pacer = pacer;
     }
 
     @Override
@@ -192,6 +196,17 @@ public class MazeWorker implements Runnable {
                 return;
             }
 
+            try {
+                pacer.step();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+
+            // another worker may have finished the search while we waited
+            if (solutionFound.get() || stopRequested.get()) {
+                return;
+            }
 
             boolean canRight;
             boolean canDown;
@@ -246,7 +261,8 @@ public class MazeWorker implements Runnable {
                             activeWorkers,
                             maxConcurrentThreads,
                             solutionPath,
-                            childPath
+                            childPath,
+                            pacer
                     ));
 
                 } catch (RejectedExecutionException ex) {

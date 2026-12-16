@@ -28,6 +28,8 @@ public class MazeSolver {
 
     private final Maze maze;
 
+    private final SearchPacer pacer = new SearchPacer();
+
     private ExecutorService executor;
 
     private BlockingQueue<MazeEvent> events;
@@ -104,7 +106,8 @@ public class MazeSolver {
                 activeWorkers,
                 maxConcurrentThreads,
                 solutionPath,
-                new ArrayList<>()
+                new ArrayList<>(),
+                pacer
         );
 
         executor.execute(firstWorker);
@@ -119,6 +122,19 @@ public class MazeSolver {
         if (executor != null) {
             executor.shutdownNow();
         }
+    }
+
+    /** Delay after each worker step, in milliseconds. 0 means full speed. */
+    public void setStepDelay(int stepDelayMs) {
+        pacer.setStepDelay(stepDelayMs);
+    }
+
+    public void pause() {
+        pacer.pause();
+    }
+
+    public void resume() {
+        pacer.resume();
     }
 
     public BlockingQueue<MazeEvent> getEvents() {
