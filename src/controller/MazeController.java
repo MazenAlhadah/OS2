@@ -37,7 +37,11 @@ public class MazeController {
     
     private final JLabel resultLabel;
     
-    private int animationDelay = 200;
+    // how often the screen reads new events, in milliseconds
+    private static final int REFRESH_MS = 30;
+
+    // how long each worker waits after a step, in milliseconds
+    private int stepDelay = 200;
     private boolean paused = false;
     private boolean searchFinished = false;
     
@@ -77,28 +81,22 @@ public class MazeController {
         visitedCount = 0;
 
         solver = new MazeSolver(maze);
+        solver.setStepDelay(stepDelay);
         solver.start();
 
         BlockingQueue<MazeEvent> events = solver.getEvents();
 
-        timer = new Timer(animationDelay, e -> processEvents(events));
+        timer = new Timer(REFRESH_MS, e -> processEvents(events));
         timer.start();
     }
 
     private void processEvents(BlockingQueue<MazeEvent> events) {
 
-        
-        int batchSize = Math.max(1, (int) threadData.values().stream().filter(d -> "Running".equals(d[1])).count());
-        batchSize = Math.min(batchSize, Math.max(1, Runtime.getRuntime().availableProcessors()));
-        
-        
-        for (int i = 0; i < batchSize; i++) {
-            MazeEvent event = events.poll();
-            if (event == null) {
-                break;
-            }
-        
-            
+        // show everything the workers have done since the last refresh
+        MazeEvent event;
+
+        while ((event = events.poll()) != null) {
+
             int threadId = event.getThreadId();
 
             switch (event.getType()) {
@@ -153,6 +151,7 @@ public class MazeController {
                     break;
             }
         }
+        refreshTable();
         updateLabels();
         mazePanel.repaint();
     }
@@ -179,8 +178,6 @@ public class MazeController {
             }
             data[2] = position;
         }
-
-        refreshTable();
     }
 
     private void refreshTable() {
@@ -216,6 +213,7 @@ public class MazeController {
 
         if (!paused) {
 
+            solver.pause();
             timer.stop();
             paused = true;
 
@@ -227,6 +225,7 @@ public class MazeController {
 
         } else {
 
+            solver.resume();
             timer.start();
             paused = false;
 
@@ -285,10 +284,10 @@ public class MazeController {
     public void setAnimationSpeed(int speed) {
 
         int inverted = 11 - speed;
-        animationDelay = Math.max(5, inverted * inverted * 5);
+        stepDelay = Math.max(5, inverted * inverted * 5);
 
-        if (timer != null) {
-            timer.setDelay(animationDelay);
+        if (solver != null) {
+            solver.setStepDelay(stepDelay);
         }
 }
     
